@@ -4,6 +4,10 @@
 
 ## 해 보기
 
+바로 하기: https://robinkim0221.github.io/uhdfc-five-bell/
+
+내 컴퓨터에서 열기:
+
 ```
 npm start
 ```
