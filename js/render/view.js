@@ -1,6 +1,6 @@
 // 판에서 일어난 일(이벤트)을 3D 연출로 바꾼다. 규칙은 js/sim 이 정하고 여기서는 보여 주기만 한다.
 import * as THREE from './three.js';
-import { seatPos, pilePos, deckPos, CARD_W, CARD_H } from './layout.js';
+import { seatPos, pilePos, deckPos, myTagAt, CARD_W, CARD_H } from './layout.js';
 import { initCards, makeCard, makeStack, THICK } from './cards.js';
 import { makeBell, BELL_R } from './bell.js';
 import { makeFigure, makeHand } from './figure.js';
@@ -205,9 +205,9 @@ export function createView(stage, { emblem, heads, still }) {
     return y > stage.toScreen(0, 0, seats[0].at[2] - CARD_H * seats[0].at[3] / 2 - 0.04)[1] ? 'deck' : null;
   }
 
-  // 이름표를 붙일 화면 자리. 0번은 내 더미 위쪽 빈 곳
+  // 이름표를 붙일 화면 자리. 0번은 내 펼친 카드 바로 아래(이름표 위끝)
   function anchors() {
-    return seats.map((s, i) => stage.toScreen(...(s.fig ? s.fig.top() : [s.at[0], s.at[1], s.at[2] - CARD_H * s.at[3] / 2 - 0.08])));
+    return seats.map((s, i) => stage.toScreen(...(s.fig ? s.fig.top() : myTagAt(seats.length))));
   }
 
   return { setup, apply, update, hit, anchors, tapBell, shown: i => seats[i].deck.count };

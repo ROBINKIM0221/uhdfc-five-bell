@@ -75,6 +75,9 @@ export function deckPos(count, i) {
   return [x - u[0] * HAND_IN, 0.12, z - u[1] * HAND_IN, 0.5];
 }
 
+// 내 이름표 위끝 자리: 가로는 내 더미 가운데, 앞뒤는 내 펼친 카드 앞 가장자리 바로 아래(카드가 살짝 돌아가도 닿지 않게 틈을 둔다)
+export const myTagAt = count => [MY_DECK[0], 0, pilePos(count, 0)[1] + CARD_H / 2 + 0.04];
+
 export const HEAD_Y = 0.64;     // 사진 머리 가운데 높이
 export const FACE = 0.15;       // 얼굴이 가로로 차지하는 절반 폭
 const TAG_TOP = 1.18;           // 이름표 위끝 높이

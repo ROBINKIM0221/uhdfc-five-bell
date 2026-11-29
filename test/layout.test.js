@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { seatAngle, seatPos, pilePos, deckPos, tableSize, fitCamera, project, keyPoints, OVAL, CARD_W, CARD_H } from '../js/render/layout.js';
+import { seatAngle, seatPos, pilePos, deckPos, tableSize, fitCamera, project, keyPoints, myTagAt, OVAL, CARD_W, CARD_H } from '../js/render/layout.js';
 
 const BELL = 0.125;
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
@@ -90,4 +90,21 @@ test('카드가 폰 세로에서 화면 폭의 5분의 1보다 넓게, 노트북
 
 test('화면이 넓어지면 카메라가 다가온다', () => {
   assert.ok(fitCamera(1.78, 4).dist < fitCamera(0.46, 4).dist);
+});
+
+test('내 이름표는 어느 화면에서도 펼친 카드를 가리지 않고 화면 안에 들어온다', () => {
+  const TW = 170, TH = 50;   // 내 이름표와 차례 막대를 합친 것보다 넉넉한 크기(px)
+  const SIZES = [[390, 844], [360, 780], [430, 932], [768, 1024], [844, 390], [667, 375], [1280, 720], [1366, 768], [1919, 1000]];
+  for (const count of [2, 3, 4]) for (const [W, H] of SIZES) {
+    const a = W / H, cam = fitCamera(a, count);
+    const px = p => { const [x, y] = project(cam, a, p); return [(x + 1) / 2 * W, (1 - y) / 2 * H]; };
+    const [tx, ty] = px(myTagAt(count)), l = Math.min(Math.max(tx - TW / 2, 6), W - TW - 6);
+    const tag = [l, l + TW, ty, ty + TH], name = `${count}명 ${W}x${H}`;
+    assert.ok(tag[3] <= H, `${name}: 이름표가 화면 아래로 나간다`);
+    for (let i = 0; i < count; i++) {
+      const [x, z] = pilePos(count, i), ps = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => px([x + u * CARD_W / 2, 0, z + v * CARD_H / 2]));
+      const card = [Math.min(...ps.map(p => p[0])), Math.max(...ps.map(p => p[0])), Math.min(...ps.map(p => p[1])), Math.max(...ps.map(p => p[1]))];
+      assert.ok(!overlap(tag, card), `${name}: 이름표가 ${i}번 카드를 가린다`);
+    }
+  }
 });

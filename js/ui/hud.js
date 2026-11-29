@@ -46,10 +46,10 @@ export function createHud(root, { onPause, onSound }) {
         t.w = 0;
       }
       if (!t.w) { t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; }
-      // 머리 위 가운데에 두되 화면 밖으로 나가지 않게 안쪽으로 붙인다
+      // 상대는 머리 위, 나는 내 펼친 카드 바로 아래. 가로는 가운데에 두되 화면 밖으로 나가지 않게 안쪽으로 붙인다
       const [ax, ay] = anchors[i];
       const x = Math.min(Math.max(ax - t.w / 2, EDGE), width - t.w - EDGE);
-      const y = i ? ay - t.h - 4 : ay - t.h / 2;
+      const y = i ? ay - t.h - 4 : ay;
       t.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
       if (t.timer) {
         t.timer.hidden = state !== 'turn';
