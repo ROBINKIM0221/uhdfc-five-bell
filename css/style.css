@@ -145,3 +145,26 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .big, .bar i { animation: none; } }
 @media (min-width: 700px) { .panel { border-radius: 22px; margin-bottom: 22px; } }
 @media (max-height: 640px) { .head p.say { display: none; } .seat img, .seat.empty i { width: 48px; height: 48px; } .panel { padding-top: 12px; } .seats, .levels { margin-bottom: 10px; } }
+
+/* 온라인: 방 화면, 친구 표시 */
+.menu .online { margin-top: 8px; }
+.msg { margin: 0 0 12px; font-size: 14px; line-height: 1.5; color: var(--soft); text-align: center; }
+.go:disabled { opacity: 0.45; box-shadow: none; }
+.lobby .status { margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; background: #F3F6FB; font-size: 14px; font-weight: 600; color: var(--ink); text-align: center; }
+.lobby h2 { margin: 0 0 9px; font-size: 14px; font-weight: 700; color: var(--soft); }
+.lobby h2 small { font-family: var(--num); font-size: 16px; color: var(--blue); margin-left: 4px; }
+.seats.four { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.seats.four .seat { font-size: 12.5px; padding: 9px 2px 8px; }
+.seats.four .seat img, .seats.four .seat.empty i { width: 52px; height: 52px; }
+.seat:disabled { opacity: 1; }
+.seat .who { font-size: 11px; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: var(--mist); color: var(--soft); }
+.invite { margin: 0 0 14px; }
+.invite .row { margin-top: 0; }
+.invite-link { width: 100%; margin-top: 8px; padding: 10px; border: 1px solid var(--mist); border-radius: 10px; font-size: 13px; }
+.tag .ai, .ranks li .ai { font-style: normal; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: #E6F0FF; color: var(--bright); }
+.ranks li .ai { margin-left: 2px; }
+.seat.mine { box-shadow: inset 0 0 0 2px var(--gold); }
+.seat.ready .who { background: #DDF5E5; color: #137A3A; }
+.seat.mine.ready .who { background: var(--gold); color: var(--ink); }
+.seat.ai .who { background: #E6F0FF; color: var(--bright); }
+.seats.four .seat .who { white-space: nowrap; font-size: 10.5px; padding: 1px 6px; letter-spacing: -0.02em; }

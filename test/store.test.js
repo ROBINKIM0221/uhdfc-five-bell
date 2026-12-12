@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { parse, seatOrder } from '../js/store.js';
 import { clampDt } from '../js/loop.js';
 
-const DEFAULTS = { opps: [10], level: 2, sound: true, seen: false };
+const DEFAULTS = { opps: [10], level: 2, me: 10, sound: true, seen: false };
 
 test('저장된 것이 없거나 깨져 있으면 기본값(이동경 한 명, 1군)이다', () => {
   assert.deepEqual(parse(null), DEFAULTS);
@@ -27,7 +27,8 @@ test('난이도가 범위를 벗어나면 1군으로, 나머지 값은 그대로
   assert.equal(parse('{"level":9}').level, 2);
   assert.equal(parse('{"level":-1}').level, 2);
   assert.equal(parse('{"level":1.5}').level, 2);
-  assert.deepEqual(parse('{"opps":[21],"level":4,"sound":false,"seen":true}'), { opps: [21], level: 4, sound: false, seen: true });
+  assert.deepEqual(parse('{"opps":[21],"level":4,"me":99,"sound":false,"seen":true}'), { opps: [21], level: 4, me: 99, sound: false, seen: true });
+  assert.equal(parse('{"me":12345}').me, 10);
 });
 
 test('처음 고른 선수가 맞은편에 앉는다 (자리는 시계 방향: 왼쪽·맞은편·오른쪽)', () => {

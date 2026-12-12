@@ -8,13 +8,17 @@ export const LOCK_WRONG = 1.2;   // 잘못 친 뒤
 // 카드가 넘어가는 그림이 끝나기 전에는 화면에 앞 카드가 보인다. 그동안 친 종은 넘어가기 전 판으로 판정한다
 export const GRACE = 0.25;
 
-// 자리 0 이 사람, 이후 시계 방향으로 AI. hands 와 tune 은 검사에서 패와 AI 를 정해 줄 때 쓴다
-export function createMatch({ opponents, level = 2, seed = 1, hands, tune }) {
+// 자리 0 이 사람, 이후 시계 방향으로 AI. hands 와 tune 은 검사에서 패와 AI 를 정해 줄 때 쓴다.
+// 온라인은 people 로 자리마다 { human, no } 를 준다(사람이 여럿). window 는 종을 누른 시각을 모아 가장 먼저 누른 사람을 고르는 시간(초):
+// 친구의 종은 인터넷을 거쳐 늦게 오므로, 누른 시각(at)으로 견준다
+export function createMatch({ opponents = [], people, level = 2, seed = 1, hands, tune, window = 0 }) {
   const rand = rng(seed);
-  const n = opponents.length + 1;
+  people ??= [{ human: true, no: 0 }, ...opponents.map(no => ({ human: false, no }))];
+  const n = people.length;
   const dealt = hands ?? deal(n, rand);
+  const tally = people.map(() => ({ bells: 0, wrong: 0, react: [] }));
   return {
-    seats: dealt.map((deck, i) => ({ kind: i ? 'ai' : 'human', no: i ? opponents[i - 1] : 0, deck: deck.slice(), up: [], out: false })),
+    seats: dealt.map((deck, i) => ({ kind: people[i].human ? 'human' : 'ai', no: people[i].no, deck: deck.slice(), up: [], out: false })),
     start: n, level, tune: tune ?? LEVELS[level], rand,
     turn: 0, fresh: true, auto: AUTO_FLIP, wait: 0,
     phase: 'play', final: false, lock: 0, t: 0,
@@ -22,7 +26,8 @@ export function createMatch({ opponents, level = 2, seed = 1, hands, tune }) {
     prev: null,          // 마지막으로 카드를 내기 직전의 판 { kind, at, validAt }
     validAt: -1,         // 맞는 종이 생긴 시각 (사람의 반응 시간을 재는 데 쓴다)
     outs: [], ranks: [], winner: -1,
-    stats: { bells: 0, wrong: 0, react: [] },
+    tally, stats: tally[0],   // 자리마다 먼저 친 종·잘못 친 종·반응 시간. stats 는 0번 자리 것
+    window, pending: [],      // 판정을 기다리는 종 { seat, at }
   };
 }
 
@@ -44,16 +49,31 @@ export function step(m, dt, input = {}) {
   if (m.lock > 0) { m.lock -= dt; if (m.lock > 0) return ev; m.lock = 0; }
   if (m.fresh) startTurn(m);
 
-  if (input.ring) ring(m, 0, ev);
+  if (m.window > 0) { if (gather(m, input, ev)) return ev; }
+  else if (input.ring) ring(m, 0, ev);
   else if (m.plan && m.t >= m.plan.at) ring(m, m.plan.seat, ev);
   if (m.lock > 0 || m.phase === 'over') return ev;
 
   const seat = m.seats[m.turn];
+  const flip = input.flips ? input.flips.includes(m.turn) : input.flip;
   let go;
-  if (seat.kind === 'human') { m.auto -= dt; go = m.auto <= 0 || (input.flip && seat.deck.length > 0); }
+  if (seat.kind === 'human') { m.auto -= dt; go = m.auto <= 0 || (flip && seat.deck.length > 0); }
   else { m.wait -= dt; go = m.wait <= 0; }
   if (go) act(m, ev);
   return ev;
+}
+
+// 온라인: 들어온 종(input.rings = [{ seat, at }])과 AI 의 종을 모아 두고, 가장 먼저 누른 것이 window 만큼 지나면 판정한다.
+// 그동안은 카드를 내지 않는다(판이 바뀌면 누가 맞게 쳤는지 흐려진다). 기다리는 중이면 true
+function gather(m, input, ev) {
+  for (const r of input.rings ?? []) if (!m.seats[r.seat].out) m.pending.push({ seat: r.seat, at: Math.min(r.at ?? m.t, m.t) });
+  if (m.plan && m.t >= m.plan.at) { m.pending.push({ seat: m.plan.seat, at: m.plan.at }); m.plan = null; }
+  if (!m.pending.length) return false;
+  const first = m.pending.reduce((a, b) => (b.at < a.at ? b : a));
+  if (m.t < first.at + m.window) return true;
+  m.pending = [];
+  ring(m, first.seat, ev, first.at);
+  return false;
 }
 
 function startTurn(m) {
@@ -102,14 +122,16 @@ function takeUps(m, to) {
   return cards.length;
 }
 
-function ring(m, i, ev) {
+// at: 종을 누른 시각. 마지막 카드가 나오기 전에 눌렀으면(친구의 종이 늦게 왔다) 그 전 판으로 판정한다
+function ring(m, i, ev, at = m.t) {
   const seat = m.seats[i];
   if (seat.out) return;
   let kind = bellKind(m), validAt = m.validAt;
-  if (kind < 0 && m.prev && m.t - m.prev.at <= GRACE) ({ kind, validAt } = m.prev);
+  if (m.prev && at < m.prev.at) ({ kind, validAt } = m.prev);
+  else if (kind < 0 && m.prev && at - m.prev.at <= GRACE) ({ kind, validAt } = m.prev);
   m.plan = null;
   if (kind >= 0) {
-    if (i === 0) { m.stats.bells++; m.stats.react.push(m.t - validAt); }
+    if (seat.kind === 'human') { m.tally[i].bells++; m.tally[i].react.push(at - validAt); }
     const cards = takeUps(m, i);
     ev.push({ type: 'bell', seat: i, kind, cards });
     m.validAt = -1;
@@ -117,7 +139,7 @@ function ring(m, i, ev) {
     if (m.final) finish(m, ev, i);
     return;
   }
-  if (i === 0) m.stats.wrong++;
+  if (seat.kind === 'human') m.tally[i].wrong++;
   m.lock = LOCK_WRONG;
   if (m.final) {
     const other = active(m).find(j => j !== i);
@@ -146,7 +168,8 @@ function eliminate(m, i, ev) {
   // 종을 치려던 사람이 빠지면, 판이 아직 맞는 동안 남은 AI 가 새로 노린다
   if (m.plan?.seat === i) { m.plan = null; if (bellKind(m) >= 0) planBell(m); }
   const left = active(m);
-  if (i === 0 || left.length === 1) return finish(m, ev);
+  // 사람이 모두 탈락하면(혼자 할 때는 내가 탈락하면) 바로 끝난다. 남은 사람은 탈락한 뒤에도 끝까지 본다
+  if (!left.some(j => m.seats[j].kind === 'human') || left.length === 1) return finish(m, ev);
   if (left.length === 2 && m.start > 2 && !m.final) { m.final = true; ev.push({ type: 'final' }); }
 }
 
@@ -158,4 +181,14 @@ function finish(m, ev, favored = -1) {
   m.phase = 'over';
   m.plan = null;
   ev.push({ type: 'over', winner: m.winner, ranks: m.ranks });
+}
+
+// 온라인에서 친구가 나가면 그 자리는 AI 가 이어서 한다
+export function handOver(m, i) {
+  const seat = m.seats[i];
+  if (seat.kind !== 'human') return;
+  seat.kind = 'ai';
+  if (m.turn === i && !m.fresh) m.wait = flipDelay(m.tune, m.rand);
+  m.pending = m.pending.filter(r => r.seat !== i);
+  if (m.phase === 'play' && !active(m).some(j => m.seats[j].kind === 'human')) finish(m, []);
 }

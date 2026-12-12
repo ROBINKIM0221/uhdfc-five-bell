@@ -1,4 +1,4 @@
-// 고른 선수·난이도·소리 설정을 기기에 남긴다.
+// 고른 선수·난이도·소리 설정, 온라인에서 내가 고른 선수를 기기에 남긴다.
 import { PLAYERS, DEFAULT_OPPONENT } from './data/players.js';
 import { LEVELS } from './sim/ai.js';
 
@@ -14,6 +14,7 @@ export function parse(raw) {
   return {
     opps: opps.length ? opps : [DEFAULT_OPPONENT],
     level: Number.isInteger(data.level) && data.level >= 0 && data.level < LEVELS.length ? data.level : 2,
+    me: known.has(data.me) ? data.me : DEFAULT_OPPONENT,   // 온라인에서 내가 앉을 선수
     sound: data.sound !== false,
     seen: data.seen === true,
   };
