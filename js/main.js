@@ -139,7 +139,7 @@ function paintRoom() {
     onLevel: i => { L.level = i; r.setLobby(); },
     onStart: hostStart,
     onReady: () => { sound.play('tap'); r.send({ t: 'ready', on: !me?.ready }); },
-    onShare: () => navigator.share?.({ title: 'UHDFC FIVE BELL', text: '울산 HD 선수들과 종 치기 한 판 하자!', url: invite }).catch(() => {}),
+    onShare: () => navigator.share?.({ title: 'UHDFC FIVE BELL', text: '울산 HD FC 선수들과 할리갈리 같이해요!', url: invite }).catch(() => {}),
     onLeave: leaveRoom,
   });
 }
