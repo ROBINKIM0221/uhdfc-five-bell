@@ -25,7 +25,9 @@ export const randomCode = (n = 6) => { const abc = 'abcdefghjkmnpqrstuvwxyz23456
 
 // 방 만들기. lobby = { people: [{ id, no }], ais: [no], level }: people[0] 이 나(host)
 // peer: 이미 방 번호를 쥔 연결(링크로 들어왔다가 방을 연 경우)
-export function hostRoom({ code, id, lobby, peer: given = null, onChange, onInput, onLeave }) {
+// patient: 같은 브라우저의 다른 창이 쥔 방 번호를 넘겨받는 중. 그 창이 뒤에서 멈춰 있으면 중개 서버가 번호를 풀 때까지(1분 남짓) 기다린다
+export function hostRoom({ code, id, lobby, peer: given = null, patient = false, onChange, onInput, onLeave }) {
+  const maxTries = patient ? 50 : 6;
   const guests = new Map();   // id → { conn, rtt, heard }
   let peer = null, closed = false, tries = 0, openT = null;
   const room = { host: true, code, state: 'opening', why: '', lobby, guests,
@@ -114,19 +116,32 @@ export function hostRoom({ code, id, lobby, peer: given = null, onChange, onInpu
     p.on('connection', wire);
     p.on('disconnected', () => setTimeout(() => { if (p === peer && !closed && !p.destroyed && p.disconnected) p.reconnect(); }, 800));
     p.on('error', e => {
-      if (closed) return;
-      if (e.type === 'unavailable-id' && tries++ < 6) { p.destroy(); setTimeout(() => { if (!closed) start(); }, 1500); }   // 새로 고침 직후엔 전 연결이 아직 방 번호를 쥐고 있다
+      if (closed || p !== peer) return;
+      if (e.type === 'unavailable-id' && tries++ < maxTries) { p.destroy(); setTimeout(() => { if (!closed) start(); }, 1500); }   // 새로 고침 직후엔 전 연결이 아직 방 번호를 쥐고 있다
       else if (room.state !== 'open' || e.type === 'unavailable-id') set('failed', whyOf(e.type));   // 자리를 비운 사이 다른 화면이 방을 열었다: 'taken'
     });
   }
   function close() {
     if (closed) return;
-    closed = true; clearInterval(ticker); clearTimeout(openT); removeEventListener('pagehide', close);
+    closed = true; clearInterval(ticker); clearTimeout(openT); removeEventListener('pagehide', close); document.removeEventListener('visibilitychange', back);
     broadcast({ t: 'bye' });
     const p = peer; setTimeout(() => p && !p.destroyed && p.destroy(), 300);
   }
+  // 폰에서 카톡 등에 갔다 오면 중개 서버와의 연결이 끊겼다는 신호도 없이 끊겨 있을 수 있다(새로 오는 친구에겐 "그런 방 없음").
+  // 친구가 아무도 안 붙어 있을 때 화면이 다시 보이면 중개 서버에 새로 붙는다. 붙어 있는 친구와는 기기끼리 이어져 있어 그대로 둔다
+  let hiddenAt = 0;
+  function back() {
+    if (document.hidden) { hiddenAt = performance.now(); return; }
+    if (closed || !hiddenAt || performance.now() - hiddenAt < 2000 || [...guests.values()].some(g => g.conn.open)) return;
+    hiddenAt = 0; tries = 0; given = null;
+    const old = peer; peer = null; if (old && !old.destroyed) old.destroy();
+    set('opening');
+    clearTimeout(openT); openT = setTimeout(() => { if (room.state !== 'open') set('failed', whyOf()); }, OPEN_LIMIT_MS);
+    setTimeout(() => { if (!closed && !peer) start(); }, 500);
+  }
+  document.addEventListener('visibilitychange', back);
   addEventListener('pagehide', close);
-  openT = setTimeout(() => { if (room.state !== 'open') set('failed', whyOf()); }, OPEN_LIMIT_MS);
+  openT = setTimeout(() => { if (room.state !== 'open') set('failed', whyOf()); }, patient ? 90000 : OPEN_LIMIT_MS);
   start();
   return room;
 }
