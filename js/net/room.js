@@ -52,12 +52,10 @@ export function hostRoom({ code, id, lobby, peer: given = null, patient = false,
     if (old && old.conn !== conn) old.conn.close();   // 같은 사람이 새로 고침해 다시 들어왔다
     guests.set(m.id, { conn, rtt: 0, heard: performance.now() });
     if (!lobby.people.some(p => p.id === m.id)) {
-      const taken = new Set([...lobby.people.map(p => p.no), ...lobby.ais]), size = lobby.people.length + lobby.ais.length;
-      // 고른 선수가 이미 앉아 있으면 남은 선수 가운데 하나를 앉히고, 친구가 바꿀 수 있게 둔다
+      const taken = new Set([...lobby.people.map(p => p.no), ...lobby.ais]);
+      // 들어온 사람은 새 자리에 앉는다(AI 선수는 그대로). 선수는 들어오자마자 고르고, 그 전엔 아무도 안 앉은 선수로 둔다
       lobby.people.push({ id: m.id, no: taken.has(m.no) ? PLAYERS.find(x => !taken.has(x.no)).no : m.no, ready: false });
-      // 방 인원은 그대로: 들어온 사람이 AI 자리 하나를 넘겨받는다. 넘길 AI 가 없으면 한 자리 늘어난다(최대 MAX)
-      if (lobby.ais.length && lobby.people.length + lobby.ais.length > Math.max(size, 2)) lobby.ais.pop();
-      while (lobby.people.length + lobby.ais.length > MAX) lobby.ais.pop();
+      while (lobby.people.length + lobby.ais.length > MAX) lobby.ais.pop();   // 탁자가 꽉 찼을 때만 마지막 AI 가 자리를 비켜 준다
     }
     conn.send(pack({ t: 'welcome' }));
     setLobby();

@@ -140,6 +140,8 @@ function paintRoom() {
     return;
   }
   if (mode !== 'lobby' || net.picking) return;
+  // 친구 쪽: 방에 들어와 내 자리가 생기면 바로 선수 고르기를 띄운다(한 번만)
+  if (!net.host && !net.asked && r.lobby?.phase === 'lobby' && r.lobby.people.some(p => p.id === clientId())) { net.asked = true; return pickFor('mine'); }
   const L = r.lobby, max = rooms.MAX;
   const friends = L ? L.people.slice(1) : [], ready = friends.filter(p => p.ready).length, me = L?.people.find(p => p.id === clientId());
   const status = net.host
